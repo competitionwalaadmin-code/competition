@@ -3159,7 +3159,11 @@ function renderReceipts() {
 }
 
 function renderCallSelect() {
-  fillStudentSelect('callStudent');
+  // Build the Call Letter filters from the SAME live student array used by the ERP.
+  // Do this before populating the student dropdown so the selected batch/course
+  // actually controls which students are shown.
+  cwccCallLetterRefreshFilters();
+  cwccCallLetterRefreshStudents();
   let d = document.getElementById('callDate');
   if (d && !d.value) d.value = today();
   updateCallPreview();
@@ -3238,9 +3242,9 @@ function examListDefault() {
 }
 
 
-function cwccCallLetterStudentArray(){try{if(Array.isArray(students))return students;}catch(e){} try{if(Array.isArray(window.students))return window.students;}catch(e){} return [];}
-function cwccCallLetterGetBatch(s){return String(s.batch||s.batchName||s.batchTime||s.timing||s.time||'').trim();}
-function cwccCallLetterGetCourse(s){return String(s.course||s.courseName||s.program||'').trim();}
+function cwccCallLetterStudentArray(){return Array.isArray(db?.students)?db.students:((Array.isArray(window.cwccDB?.students)?window.cwccDB.students:[]));}
+function cwccCallLetterGetBatch(s){return String(s?.batch||s?.batchName||s?.batchTime||s?.timing||s?.time||'').trim();}
+function cwccCallLetterGetCourse(s){return String(s?.course||s?.courseName||s?.program||'').trim();}
 function cwccCallLetterRefreshFilters(){const list=cwccCallLetterStudentArray(),bf=document.getElementById('callBatchFilter'),cf=document.getElementById('callCourseFilter');if(!bf||!cf)return;const bs=[...new Set(list.map(cwccCallLetterGetBatch).filter(Boolean))].sort(),cs=[...new Set(list.map(cwccCallLetterGetCourse).filter(Boolean))].sort(),ob=bf.value,oc=cf.value;bf.innerHTML='<option value="">All Batches</option>'+bs.map(v=>`<option value="${String(v).replace(/"/g,'&quot;')}">${String(v).replace(/</g,'&lt;')}</option>`).join('');cf.innerHTML='<option value="">All Courses</option>'+cs.map(v=>`<option value="${String(v).replace(/"/g,'&quot;')}">${String(v).replace(/</g,'&lt;')}</option>`).join('');if(bs.includes(ob))bf.value=ob;if(cs.includes(oc))cf.value=oc;}
 function cwccCallLetterRefreshStudents(){const list=cwccCallLetterStudentArray(),bf=document.getElementById('callBatchFilter'),cf=document.getElementById('callCourseFilter'),sel=document.getElementById('callStudent');if(!sel)return;const b=bf?bf.value:'',c=cf?cf.value:'';const f=list.filter(s=>(!b||cwccCallLetterGetBatch(s)===b)&&(!c||cwccCallLetterGetCourse(s)===c));sel.innerHTML=f.length?f.map(s=>{const id=s.id??s.uid??s.admissionNo??'',n=s.name||s.studentName||'Unnamed Student',a=s.admissionNo||s.admissionNumber||'',bt=cwccCallLetterGetBatch(s);return `<option value="${String(id).replace(/"/g,'&quot;')}">${String(n).replace(/</g,'&lt;')}${a?' — '+String(a).replace(/</g,'&lt;'):''}${bt?' — '+String(bt).replace(/</g,'&lt;'):''}</option>`}).join(''):'<option value="">No students found for selected filter</option>';updateCallPreview();}
 function cwccCallLetterResetFilters(){const b=document.getElementById('callBatchFilter'),c=document.getElementById('callCourseFilter');if(b)b.value='';if(c)c.value='';cwccCallLetterRefreshStudents();}

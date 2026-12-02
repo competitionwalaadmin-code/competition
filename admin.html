@@ -2555,7 +2555,7 @@ function printStudentIDCard() {
       <div class="row"><b>Admitted:</b> ${esc(st.date || '-')}</div>
     </div></div></div>
     ${qrSrc ? `<div class="qr"><img src="${qrSrc}" alt="Student attendance QR"></div>` : ''}<div class="bottom"><span class="num">${esc(st.admissionNo || 'CWCC STUDENT')}</span><span class="sign">AUTHORISED SIGNATURE</span></div>
-  </div><script>document.addEventListener("DOMContentLoaded",function(){setTimeout(function(){try{cwccCallLetterRefreshFilters();cwccCallLetterRefreshStudents();}catch(e){console.warn("Call-letter filters init:",e);}},300);});</script></body></html>`);
+  </div></body></html>`);
   w.document.close();
 }
 window.printStudentIDCard = printStudentIDCard;

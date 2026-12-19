@@ -4548,5 +4548,125 @@ async function ptmSaveReport(){const r=ptmReadForm();if(!r){alert('Please select
 function ptmLoadSaved(studentId,index){const st=db.students.find(x=>String(x.id)===String(studentId));const r=st?.ptmReports?.[index];if(!r)return;document.getElementById('ptmStudent').value=studentId;document.getElementById('ptmDate').value=r.date||indiaDate();document.getElementById('ptmTeacher').value=r.teacher||'';document.getElementById('ptmPositive').value=r.positive||'';document.getElementById('ptmImprove').value=r.improve||'';document.getElementById('ptmTeacherRemarks').value=r.teacherRemarks||'';document.getElementById('ptmParentRemarks').value=r.parentRemarks||'';const body=document.getElementById('ptmMarksBody');body.innerHTML='';(r.marks||[]).forEach(m=>ptmAddMarkRow(m.subject,m.max,m.obtained));ptmCalculate();}
 function ptmPrintCurrent(){const r=ptmReadForm();if(!r){alert('Please select a student first.');return;}const w=window.open('','_blank');if(!w){alert('Please allow pop-ups to print the PTM report.');return;}const html=ptmReportHTML(r);w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>PTM Report - ${esc(r.studentName)}</title><style>@page{size:A4 portrait;margin:10mm}*{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}body{font-family:Arial,sans-serif;color:#172033;margin:0}.ptm-paper{width:190mm;min-height:275mm;margin:auto;padding:5mm;background:#fff}.ptm-paper header{display:flex;align-items:center;gap:14px;border-bottom:3px solid #173b78;padding-bottom:12px;text-align:center}.ptm-paper header img{width:65px;height:65px;object-fit:contain}.ptm-paper header div{flex:1}.ptm-paper h1{font-size:19px;color:#173b78;margin:0 0 6px}.ptm-paper header b{font-size:12px}.ptm-paper header p{font-size:9px;margin:5px 0 0;color:#64748b}.ptm-meta{display:flex;justify-content:space-between;margin:16px 0 8px;font-size:11px}.ptm-paper table{width:100%;border-collapse:collapse;font-size:10px;margin:8px 0 13px}.ptm-paper th,.ptm-paper td{border:1px solid #cbd5e1;padding:8px;text-align:left}.ptm-paper th{background:#edf3ff;color:#173b78}.ptm-paper h2{text-align:center;background:#173b78;color:#fff;font-size:12px;padding:8px;margin:14px 0 0}.ptm-paper .ptm-total td{background:#eff6ff;font-weight:bold}.ptm-feedback{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:14px}.ptm-feedback section,.ptm-remarks{border:1px solid #cbd5e1;border-radius:5px;padding:10px;min-height:85px}.ptm-paper h3{font-size:11px;color:#173b78;margin:0 0 8px}.ptm-paper p{font-size:10px;line-height:1.55;margin:0;white-space:normal}.ptm-remarks{margin-top:12px;min-height:110px}.ptm-remarks h3:not(:first-child){margin-top:12px}.ptm-sign{display:flex;justify-content:space-between;gap:10px;margin-top:50px;font-size:9px;text-align:center}.ptm-sign div{width:31%;border-top:1px solid #333;padding-top:6px}.ptm-paper footer{border-top:1px solid #dbe3ef;margin-top:20px;padding-top:8px;text-align:center;color:#64748b;font-size:8px}</style></head><body>${html}<script>window.onload=()=>setTimeout(()=>window.print(),350);<\/script></body></html>`);w.document.close();}
 </script>
+<script>
+(function () {
+  const DEFAULT_TEACHER = "SHASHIKANT GAUTAM";
+
+  function findTeacherInput() {
+    // Common IDs / labels / placeholders for Class Teacher input
+    return (
+      document.getElementById("ptmTeacher") ||
+      document.getElementById("classTeacher") ||
+      document.querySelector('input[name*="teacher" i]') ||
+      document.querySelector('input[placeholder*="teacher" i]') ||
+      Array.from(document.querySelectorAll("label")).find(l => /class\s*teacher/i.test(l.textContent))
+        ?.parentElement?.querySelector("input") ||
+      null
+    );
+  }
+
+  function findStudentSelect() {
+    return (
+      document.getElementById("ptmStudent") ||
+      document.getElementById("ptmStudentSelect") ||
+      Array.from(document.querySelectorAll("select")).find(sel => {
+        const firstOpt = sel.options?.[0]?.textContent || "";
+        const labelTxt = sel.closest("div")?.textContent || "";
+        return /select student/i.test(firstOpt) || /student from erp/i.test(labelTxt);
+      }) ||
+      null
+    );
+  }
+
+  function getStudentsFromApp() {
+    // 1. Global arrays if present in ERP
+    const candidates = [
+      window.students,
+      window.DB?.students,
+      window.ERP?.students,
+      window.state?.students
+    ];
+    for (const arr of candidates) {
+      if (Array.isArray(arr) && arr.length) return arr;
+    }
+
+    // 2. Fallback: scan localStorage for student collections
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i) || "";
+      if (!/student|erp|cw_/i.test(key)) continue;
+      try {
+        const parsed = JSON.parse(localStorage.getItem(key));
+        if (Array.isArray(parsed) && parsed.length && (parsed[0].name || parsed[0].studentName)) {
+          return parsed;
+        }
+        if (parsed && Array.isArray(parsed.students) && parsed.students.length) {
+          return parsed.students;
+        }
+      } catch (_) {}
+    }
+    return [];
+  }
+
+  function populateStudentDropdown() {
+    const select = findStudentSelect();
+    if (!select) return;
+
+    const currentVal = select.value;
+    const students = getStudentsFromApp();
+
+    select.innerHTML = '<option value="">Select student...</option>';
+
+    students.forEach((st, idx) => {
+      const name = st.name || st.studentName || st.fullName || `Student ${idx + 1}`;
+      const roll = st.roll || st.rollNo || st.regNo || st.id || "";
+      const course = st.course || st.batch || "";
+      const opt = document.createElement("option");
+      opt.value = st.id ?? st.rollNo ?? name;
+      opt.textContent = [name, roll && `(${roll})`, course && `- ${course}`].filter(Boolean).join(" ");
+      opt.dataset.studentName = name;
+      select.appendChild(opt);
+    });
+
+    if (currentVal && Array.from(select.options).some(o => o.value === currentVal)) {
+      select.value = currentVal;
+    }
+  }
+
+  function setDefaultTeacher(force = false) {
+    const input = findTeacherInput();
+    if (!input) return;
+    if (force || !input.value.trim()) {
+      input.value = DEFAULT_TEACHER;
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+      input.dispatchEvent(new Event("change", { bubbles: true }));
+    }
+  }
+
+  function syncPTMDefaults() {
+    populateStudentDropdown();
+    setDefaultTeacher(false);
+  }
+
+  // Hook Refresh Students button if present
+  document.addEventListener("click", (e) => {
+    const btn = e.target.closest("button");
+    if (btn && /refresh students/i.test(btn.textContent || "")) {
+      setTimeout(syncPTMDefaults, 50);
+    }
+    if (btn && /reset/i.test(btn.textContent || "")) {
+      setTimeout(() => setDefaultTeacher(true), 50);
+    }
+  });
+
+  window.addEventListener("DOMContentLoaded", () => {
+    syncPTMDefaults();
+    setTimeout(syncPTMDefaults, 400);
+  });
+
+  // Expose helper for your existing ERP render/load functions
+  window.syncPTMStudentDropdown = syncPTMDefaults;
+})();
+</script>
+
 
 </body></html>

@@ -4667,6 +4667,117 @@ function ptmPrintCurrent(){const r=ptmReadForm();if(!r){alert('Please select a s
   window.syncPTMStudentDropdown = syncPTMDefaults;
 })();
 </script>
+<script>
+(function () {
+  const DEFAULT_TEACHER = "SHASHIKANT GAUTAM";
+
+  function findStudentSelect() {
+    return (
+      document.getElementById("ptmStudent") ||
+      document.getElementById("ptmStudentSelect") ||
+      Array.from(document.querySelectorAll("select")).find(sel => {
+        const firstText = (sel.options?.[0]?.textContent || "").trim();
+        const contextText = (sel.closest(".call-field, .form, div")?.textContent || "");
+        return /^select student/i.test(firstText) || /select student from erp/i.test(contextText);
+      }) ||
+      null
+    );
+  }
+
+  function findTeacherInput() {
+    return (
+      document.getElementById("ptmTeacher") ||
+      document.getElementById("classTeacher") ||
+      Array.from(document.querySelectorAll("label")).find(l => /class\s*teacher/i.test(l.textContent))
+        ?.parentElement?.querySelector("input") ||
+      null
+    );
+  }
+
+  function extractStudentArray(val) {
+    if (Array.isArray(val) && val.length && typeof val[0] === "object") {
+      if (val[0].name || val[0].studentName || val[0].fullName) return val;
+    }
+    if (val && typeof val === "object") {
+      for (const k of ["students", "studentList", "data", "records", "items"]) {
+        if (Array.isArray(val[k]) && val[k].length && (val[k][0]?.name || val[k][0]?.studentName)) {
+          return val[k];
+        }
+      }
+    }
+    return null;
+  }
+
+  function getAllStudents() {
+    const globals = [
+      window.students, window.studentList,
+      window.DB?.students, window.ERP?.students, window.state?.students, window.app?.students
+    ];
+    for (const g of globals) {
+      const found = extractStudentArray(g);
+      if (found) return found;
+    }
+
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i);
+      try {
+        const parsed = JSON.parse(localStorage.getItem(key));
+        const found = extractStudentArray(parsed);
+        if (found) return found;
+      } catch (_) {}
+    }
+    return [];
+  }
+
+  let syncing = false;
+  function refillPTM() {
+    if (syncing) return;
+    syncing = true;
+    try {
+      const teacher = findTeacherInput();
+      if (teacher && !teacher.value.trim()) teacher.value = DEFAULT_TEACHER;
+
+      const select = findStudentSelect();
+      if (!select) return;
+
+      const students = getAllStudents();
+      if (!students.length) return;
+
+      // Skip if already populated with the same count
+      const realOptionsCount = Array.from(select.options).filter(o => o.value !== "").length;
+      if (realOptionsCount === students.length) return;
+
+      const prevVal = select.value;
+      select.innerHTML = '<option value="">Select student...</option>';
+
+      students.forEach((st, i) => {
+        const name = st.name || st.studentName || st.fullName || `Student ${i + 1}`;
+        const id = st.id ?? st.admissionNo ?? st.rollNo ?? st.roll ?? name;
+        const meta = [st.admissionNo || st.rollNo || st.roll, st.course || st.batch].filter(Boolean).join(" • ");
+        const opt = document.createElement("option");
+        opt.value = String(id);
+        opt.textContent = meta ? `${name} (${meta})` : name;
+        select.appendChild(opt);
+      });
+
+      if (prevVal && Array.from(select.options).some(o => o.value === prevVal)) {
+        select.value = prevVal;
+      }
+    } finally {
+      syncing = false;
+    }
+  }
+
+  // Re-fill whenever DOM changes (tab open, ERP render, Refresh Students)
+  const observer = new MutationObserver(() => refillPTM());
+  window.addEventListener("DOMContentLoaded", () => {
+    refillPTM();
+    observer.observe(document.body, { childList: true, subtree: true });
+  });
+  setInterval(refillPTM, 1500);
+})();
+</script>
+
 
 
 </body></html>
